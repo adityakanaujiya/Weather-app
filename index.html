@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather App</title>
+
+<!-- Google Fonts for clean and modern typography -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+/* ===== Global Styles ===== */
+* {
+  box-sizing: border-box;
+  font-family: 'Inter', sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+/* ===== Light Mode Background ===== */
+body {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  flex-direction: column;
+  background: linear-gradient(180deg, #eef3f9, #d8e1f0);
+  color: #111;
+  transition: .4s;
+}
+
+/* ===== Dark Mode Background ===== */
+body.dark {
+  background: linear-gradient(180deg, #0b1220, #111a2d);
+  color: #f1f5f9;
+}
+
+/* ===== Weather Box Container ===== */
+.box {
+  background: rgba(255, 255, 255, .85);
+  backdrop-filter: blur(10px);
+  padding: 2rem;
+  border-radius: 16px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, .1);
+  text-align: center;
+  width: 90%;
+  max-width: 400px;
+  transition: .4s;
+}
+
+/* ===== Dark Mode Box Style ===== */
+body.dark .box {
+  background: rgba(17, 24, 39, .8);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, .4);
+}
+
+/* ===== Input Box Styling ===== */
+input {
+  width: 100%;
+  padding: .7rem;
+  border: none;
+  border-radius: 10px;
+  margin: .6rem 0;
+  text-align: center;
+}
+
+/* ===== Buttons (Search & Theme Toggle) ===== */
+button {
+  padding: .6rem 1rem;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  background: #2563eb;
+  color: #fff;
+  transition: .3s;
+}
+
+button:hover {
+  opacity: .9;
+}
+
+/* ===== Temperature & Description Styles ===== */
+.temp {
+  font-size: 2.8rem;
+  font-weight: 700;
+  margin: .5rem 0;
+}
+
+.desc {
+  font-size: 1.1rem;
+  text-transform: capitalize;
+  opacity: .8;
+}
+
+/* ===== Theme Toggle Button (Top-Right) ===== */
+.toggle {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: none;
+  color: inherit;
+  font-size: 1.4rem;
+  cursor: pointer;
+  border: none;
+}
+
+/* ===== Weather Icon Animation ===== */
+.icon {
+  font-size: 3rem;
+  animation: fade 1s;
+}
+
+/* ===== Forecast Section (Upcoming Days) ===== */
+.forecast {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1rem;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+/* ===== Single Day Forecast Card ===== */
+.day {
+  flex: 1;
+  background: rgba(255, 255, 255, .5);
+  border-radius: 10px;
+  padding: .5rem;
+  text-align: center;
+  transition: .3s;
+}
+
+/* ===== Dark Mode for Forecast Cards ===== */
+body.dark .day {
+  background: rgba(255, 255, 255, .1);
+}
+
+/* Hover Animation for Forecast Cards */
+.day:hover {
+  transform: translateY(-3px);
+}
+
+/* Smaller Icons for Forecast Days */
+.day .icon {
+  font-size: 2rem;
+}
+
+/* ===== Fade Animation for Elements ===== */
+@keyframes fade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+
+<body>
+
+<!-- Theme Toggle Button -->
+<button class="toggle" id="themeBtn">🌞</button>
+
+<!-- Main Weather App Box -->
+<div class="box">
+  <h2>Weather App</h2>
+  
+  <!-- City Input and Search Button -->
+  <input id="city" placeholder="Enter city name">
+  <button id="searchBtn">Search</button>
+
+  <!-- Current Weather Result Section -->
+  <div id="result">
+    <div class="icon" id="icon">☁️</div>
+    <div class="temp" id="temp">--°C</div>
+    <div class="desc" id="desc">Search a city</div>
+    <div id="info"></div> <!-- Extra info like humidity & wind -->
+  </div>
+
+  <!-- 5-Day Forecast Section -->
+  <div class="forecast" id="forecast"></div>
+</div>
+
+<script>
+/* ===== API Key (Replace with your own if needed) ===== */
+const key = "79d056203a494f45f5bf525bc1a1b0a3";
+
+/* ===== Weather Icons Mapping Based on Condition ===== */
+const icons = {
+  Thunderstorm: "⛈️", Drizzle: "🌦️", Rain: "🌧️", Snow: "❄️",
+  Clear: "☀️", Clouds: "☁️", Mist: "🌫️", Smoke: "💨",
+  Haze: "🌫️", Dust: "🌪️", Fog: "🌫️", Sand: "🌪️",
+  Ash: "🌋", Squall: "💨", Tornado: "🌪️"
+};
+
+/* ===== Main Weather Fetching Function ===== */
+async function getWeather() {
+  const city = document.getElementById("city").value.trim();
+  if (!city) return; // Stop if input is empty
+
+  // Fetch both current and forecast data in parallel for better performance
+  const [cur, fore] = await Promise.all([
+    fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&units=metric&appid=${key}`),
+    fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${city}&units=metric&appid=${key}`)
+  ]);
+
+  // Convert both responses to JSON
+  const curData = await cur.json();
+  const foreData = await fore.json();
+
+  // If city not found, show an alert
+  if (curData.cod !== 200) { alert("City not found"); return; }
+
+  // ===== Display Current Weather =====
+  const main = curData.weather[0].main;
+  document.getElementById("icon").textContent = icons[main] || "🌈";
+  document.getElementById("temp").textContent = Math.round(curData.main.temp) + "°C";
+  document.getElementById("desc").textContent = curData.weather[0].description;
+  document.getElementById("info").innerHTML =
+    `Humidity: ${curData.main.humidity}% · Wind: ${curData.wind.speed}m/s`;
+
+  // ===== Display 5-Day Forecast =====
+  const forecastEl = document.getElementById("forecast");
+  forecastEl.innerHTML = ""; // Clear old data
+
+  const daily = {}; // Object to hold one forecast per day
+
+  // Extract one forecast (12:00 PM) for each day
+  foreData.list.forEach(e => {
+    const d = new Date(e.dt * 1000).toLocaleDateString('en-US', { weekday: 'short' });
+    if (!daily[d] && e.dt_txt.includes("12:00:00")) daily[d] = e;
+  });
+
+  // Display up to 5 upcoming days
+  Object.keys(daily).slice(0, 5).forEach(day => {
+    const f = daily[day];
+    const icon = icons[f.weather[0].main] || "🌈";
+    forecastEl.innerHTML += `
+      <div class="day">
+        <div>${day}</div>
+        <div class="icon">${icon}</div>
+        <div>${Math.round(f.main.temp)}°C</div>
+      </div>`;
+  });
+}
+
+/* ===== Event Listeners ===== */
+document.getElementById("searchBtn").onclick = getWeather;
+document.getElementById("city").addEventListener("keypress", e => {
+  if (e.key === "Enter") getWeather(); // Allow Enter key to trigger search
+});
+
+/* ===== Theme Toggle Handler ===== */
+const btn = document.getElementById("themeBtn");
+btn.onclick = () => {
+  document.body.classList.toggle("dark"); // Toggle dark mode
+  btn.textContent = document.body.classList.contains("dark") ? "🌙" : "🌞"; // Change icon
+};
+</script>
+
+</body>
+</html>
